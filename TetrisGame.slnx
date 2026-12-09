@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Tetris.ConsoleApp/Tetris.ConsoleApp.csproj" />
+  <Project Path="Tetris.Core/Tetris.Core.csproj" />
+  <Project Path="Tetris.Tests/Tetris.Tests.csproj" />
+</Solution>
