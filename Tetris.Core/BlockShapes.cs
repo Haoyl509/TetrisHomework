@@ -1,24 +1,25 @@
 namespace Tetris.Core
 {
+    /// <summary>
+    /// 静态类：存储俄罗斯方块 7 种经典形状的二维数组模板
+    /// 数组中的数字对应不同的颜色（0表示空白，1-7表示不同方块颜色）
+    /// </summary>
     public static class BlockShapes
     {
-        // 使用二维数组定义 7 种形状 (1 表示有方块，0 表示空)
-        // 坐标系统：x向右，y向下
-        
-        // I 型 (长条) - 用数字 1 表示颜色
+        // I 型 (长条)
         public static readonly int[][,] I_Shape = new int[][,]
         {
             new int[,] { { 1, 1, 1, 1 } },
             new int[,] { { 1 }, { 1 }, { 1 }, { 1 } }
         };
 
-        // O 型 (正方形) - 用数字 2 表示颜色
+        // O 型 (正方形)
         public static readonly int[][,] O_Shape = new int[][,]
         {
             new int[,] { { 2, 2 }, { 2, 2 } }
         };
 
-        // T 型 - 用数字 3 表示
+        // T 型
         public static readonly int[][,] T_Shape = new int[][,]
         {
             new int[,] { { 0, 3, 0 }, { 3, 3, 3 } },
@@ -27,21 +28,21 @@ namespace Tetris.Core
             new int[,] { { 0, 3 }, { 3, 3 }, { 0, 3 } }
         };
 
-        // S 型 - 用数字 4 表示
+        // S 型
         public static readonly int[][,] S_Shape = new int[][,]
         {
             new int[,] { { 0, 4, 4 }, { 4, 4, 0 } },
             new int[,] { { 4, 0 }, { 4, 4 }, { 0, 4 } }
         };
 
-        // Z 型 - 用数字 5 表示
+        // Z 型
         public static readonly int[][,] Z_Shape = new int[][,]
         {
             new int[,] { { 5, 5, 0 }, { 0, 5, 5 } },
             new int[,] { { 0, 5 }, { 5, 5 }, { 5, 0 } }
         };
 
-        // J 型 - 用数字 6 表示
+        // J 型
         public static readonly int[][,] J_Shape = new int[][,]
         {
             new int[,] { { 6, 0, 0 }, { 6, 6, 6 } },
@@ -50,7 +51,7 @@ namespace Tetris.Core
             new int[,] { { 0, 6 }, { 0, 6 }, { 6, 6 } }
         };
 
-        // L 型 - 用数字 7 表示
+        // L 型
         public static readonly int[][,] L_Shape = new int[][,]
         {
             new int[,] { { 0, 0, 7 }, { 7, 7, 7 } },
