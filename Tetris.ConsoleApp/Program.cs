@@ -12,77 +12,121 @@ namespace Tetris.ConsoleApp
             Console.CursorVisible = false;
             AnsiConsole.Clear();
 
-            // 1. 模拟一个棋盘 (12x16)
-            int[,] board = new int[16, 12];
+            // 实例化队友写的核心引擎
+            GameEngine engine = new GameEngine();
+            engine.StartNewGame();
 
-            // 2. 实例化一个测试方块 (I型)
-            Block testBlock = new Block(BlockShapes.I_Shape[0], 1)
-            {
-                X = 3,
-                Y = 2
-            };
+            int tickCounter = 0;
 
-            // 3. 使用 Spectre 的 Live 模式进行防闪烁渲染
-            // 这会让游戏一直保持在这个画面循环里，直到你按 Ctrl+C
-            AnsiConsole.Live(BuildLayout(board, testBlock))
+            // 游戏主循环
+            AnsiConsole.Live(BuildLayout(engine.State))
                 .AutoClear(false)
                 .Overflow(VerticalOverflow.Ellipsis)
                 .Start(ctx =>
                 {
-                    while (true)
+                    while (!engine.State.IsGameOver)
                     {
-                        // 模拟方块自动下落
-                        testBlock.Y++;
-
-                        // 如果掉到底部了，就重置到顶部
-                        if (testBlock.Y >= 14)
+                        // 1. 处理键盘输入 (非阻塞)
+                        while (Console.KeyAvailable)
                         {
-                            testBlock.Y = 0;
+                            var key = Console.ReadKey(true).Key;
+                            switch (key)
+                            {
+                                case ConsoleKey.LeftArrow:
+                                    engine.MoveLeft();
+                                    break;
+                                case ConsoleKey.RightArrow:
+                                    engine.MoveRight();
+                                    break;
+                                case ConsoleKey.UpArrow:
+                                    engine.Rotate();
+                                    break;
+                                case ConsoleKey.DownArrow:
+                                    engine.SoftDrop();
+                                    break;
+                                case ConsoleKey.Spacebar:
+                                    engine.HardDrop();
+                                    break;
+                                case ConsoleKey.P:
+                                    engine.TogglePause();
+                                    break;
+                            }
                         }
 
-                        // 重新生成布局并更新画面
-                        ctx.UpdateTarget(BuildLayout(board, testBlock));
+                        // 2. 游戏逻辑更新 (如果没暂停)
+                        if (!engine.State.IsPaused)
+                        {
+                            tickCounter++;
+                            // 这里根据速度控制下落频率。假设 20 帧下落一次。
+                            if (tickCounter >= 20)
+                            {
+                                engine.Tick();
+                                tickCounter = 0;
+                            }
+                        }
+
+                        // 3. 刷新画面
+                        ctx.UpdateTarget(BuildLayout(engine.State));
                         ctx.Refresh();
 
-                        // 控制下落速度（1秒下落一格）
-                        Thread.Sleep(1000);
+                        // 控制帧率 (约 60 FPS)
+                        Thread.Sleep(16);
                     }
+
+                    // 游戏结束画面
+                    // 游戏结束画面
+                    string gameOverText = $"[bold red]GAME OVER![/]\n\n" +
+                                          $"[yellow]最终分数 (十六进制):[/] [bold green]{engine.State.Score:X}[/]\n" +
+                                          $"[yellow]最终分数 (十进制):[/] {engine.State.Score}\n" +
+                                          $"[yellow]达到等级:[/] {engine.State.Level}\n" +
+                                          $"[yellow]总共消除:[/] {engine.State.LinesCleared} 行\n\n" +
+                                          $"[dim]按 Ctrl+C 退出游戏[/]";
+
+                    // 使用 Panel 把文字包起来，看起来更像个结算界面
+                    var gameOverPanel = new Panel(gameOverText)
+                        .Header("[bold red]游戏结束[/]")
+                        .Border(BoxBorder.Double)
+                        .Padding(2, 1);
+
+                    ctx.UpdateTarget(new Layout("GameOver").Update(gameOverPanel));
+                    ctx.Refresh();
                 });
         }
 
-        // 核心渲染方法：把棋盘和方块组合成一个 Spectre 布局
-        static Layout BuildLayout(int[,] board, Block currentBlock)
+        // 核心渲染方法：从 GameState 提取数据渲染
+        static Layout BuildLayout(GameState state)
         {
-            // 创建一个 12列 x 16行 的网格
             var grid = new Grid();
             for (int i = 0; i < 12; i++)
             {
                 grid.AddColumn(new GridColumn().NoWrap().Padding(0, 0, 0, 0));
             }
 
-            // 为了渲染，我们需要把方块的数据“合并”到一块临时棋盘上
-            int[,] renderBoard = (int[,])board.Clone();
+            // 克隆棋盘
+            int[,] renderBoard = (int[,])state.BoardData.Clone();
 
-            // 将当前方块叠加到临时棋盘上
-            for (int r = 0; r < currentBlock.Shape.GetLength(0); r++)
+            // 叠加当前方块
+            if (state.CurrentBlock != null)
             {
-                for (int c = 0; c < currentBlock.Shape.GetLength(1); c++)
+                for (int r = 0; r < state.CurrentBlock.Shape.GetLength(0); r++)
                 {
-                    if (currentBlock.Shape[r, c] != 0)
+                    for (int c = 0; c < state.CurrentBlock.Shape.GetLength(1); c++)
                     {
-                        int boardX = currentBlock.X + c;
-                        int boardY = currentBlock.Y + r;
-
-                        // 确保不越界
-                        if (boardX >= 0 && boardX < 12 && boardY >= 0 && boardY < 16)
+                        if (state.CurrentBlock.Shape[r, c] != 0)
                         {
-                            renderBoard[boardY, boardX] = currentBlock.Shape[r, c];
+                            int boardX = state.CurrentBlock.X + c;
+                            int boardY = state.CurrentBlock.Y + r;
+
+                            if (boardX >= 0 && boardX < 12 && boardY >= 0 && boardY < 16)
+                            {
+                                renderBoard[boardY, boardX] = state.CurrentBlock.Shape[r, c];
+                            }
                         }
                     }
                 }
             }
 
-            // 遍历棋盘，转换成字符块
+            // 绘制网格
             for (int y = 0; y < 16; y++)
             {
                 var rowCells = new List<Text>();
@@ -90,23 +134,19 @@ namespace Tetris.ConsoleApp
                 {
                     int colorId = renderBoard[y, x];
 
-                    // 根据颜色 ID 映射颜色
                     if (colorId == 0)
-                    {
-                        rowCells.Add(new Text("  ", new Style(Color.Black))); // 空白格
-                    }
+                        rowCells.Add(new Text("  ", new Style(Color.Black)));
                     else
                     {
-                        // 有颜色的格子
                         Color color = colorId switch
                         {
-                            1 => Color.Cyan,      // I
-                            2 => Color.Yellow,    // O
-                            3 => Color.Purple,    // T
-                            4 => Color.Green,     // S
-                            5 => Color.Red,       // Z
-                            6 => Color.Blue,      // J
-                            7 => Color.Orange1,   // L
+                            1 => Color.Cyan,
+                            2 => Color.Yellow,
+                            3 => Color.Purple,
+                            4 => Color.Green,
+                            5 => Color.Red,
+                            6 => Color.Blue,
+                            7 => Color.Orange1,
                             _ => Color.White
                         };
                         rowCells.Add(new Text("██", new Style(color)));
@@ -115,12 +155,17 @@ namespace Tetris.ConsoleApp
                 grid.AddRow(rowCells.ToArray());
             }
 
-            // 右侧信息面板
-            var infoPanel = new Panel("Score: 0\nLevel: 1\nLines: 0")
-                .Header("INFO")
+            // 右侧信息面板 (分数用十六进制)
+            string infoText = $"[yellow]分数:[/] {state.Score:X}\n" +
+                              $"[yellow]等级:[/] {state.Level}\n" +
+                              $"[yellow]消行:[/] {state.LinesCleared}\n" +
+                              $"[yellow]状态:[/] {(state.IsPaused ? "[red]暂停[/]" : "[green]运行中[/]")}";
+
+            var infoPanel = new Panel(infoText)
+                .Header("[bold]INFO[/]")
                 .Border(BoxBorder.Rounded);
 
-            // 将网格和信息面板组合成一个 Layout
+            // 组合布局
             var layout = new Layout("Root")
                 .SplitColumns(
                     new Layout("Game").Update(grid),

@@ -8,8 +8,8 @@ namespace Tetris.Core
     public class GameState
     {
         public int[,] BoardData { get; set; } = new int[16, 12]; 
-        public Block CurrentBlock { get; set; } 
-        public Block NextBlock { get; set; } 
+        public Block CurrentBlock { get; set; } = null!;
+        public Block NextBlock { get; set; } = null!;
         public int Score { get; set; } 
         public int Level { get; set; } = 1; 
         public int LinesCleared { get; set; } 

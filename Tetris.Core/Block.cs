@@ -8,7 +8,7 @@ namespace Tetris.Core
         /// <summary>
         /// 方块当前的形状矩阵（由 0 和 颜色ID 组成的二维数组）
         /// </summary>
-        public int[,] Shape { get; private set; }
+        public int[,] Shape { get; set; }
 
         /// <summary>
         /// 方块的颜色 ID（1-7，前端根据此 ID 渲染不同颜色）
