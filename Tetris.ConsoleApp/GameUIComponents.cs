@@ -6,13 +6,14 @@ namespace Tetris.ConsoleApp
 {
     public static class GameUIComponents
     {
-        // 画信息面板
-        public static Panel CreateInfoPanel(GameState state, int highScore)
+        // 画信息面板（⭐ 增加了 bool isAiMode 参数）
+        public static Panel CreateInfoPanel(GameState state, int highScore, bool isAiMode)
         {
-            string infoText = $"[yellow]分数(Hex):[/] 0x{state.Score:X}\n" + // 顺便加了 0x 前缀
+            string infoText = $"[yellow]分数(Hex):[/] 0x{state.Score:X}\n" +
                               $"[yellow]最高分:[/] [bold green]{highScore}[/]\n" +
                               $"[yellow]等级:[/] {state.Level}\n" +
                               $"[yellow]消行:[/] {state.LinesCleared}\n" +
+                              $"[yellow]AI 模式:[/] {(isAiMode ? "[bold green]开启[/]" : "[dim]关闭[/]")}\n" + // ⭐ 新增
                               $"[yellow]状态:[/] {(state.IsPaused ? "[red]暂停[/]" : "[green]运行中[/]")}";
 
             return new Panel(infoText)
@@ -58,7 +59,8 @@ namespace Tetris.ConsoleApp
                 "[yellow]↑[/]      : 旋转方块\n" +
                 "[yellow]↓[/]      : 加速下落\n" +
                 "[yellow]空格[/]   : 直接落底\n" +
-                "[yellow]P[/]      : 暂停/继续";
+                "[yellow]P[/]      : 暂停/继续\n" +
+                "[yellow]A[/]      : 切换AI模式"; 
 
             return new Panel(helpText)
                 .Header("[bold]操作说明[/]")

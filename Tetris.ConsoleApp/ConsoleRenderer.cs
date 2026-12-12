@@ -6,7 +6,8 @@ namespace Tetris.ConsoleApp
 {
     public class ConsoleRenderer
     {
-        public static Layout BuildLayout(GameState state, int highScore)
+        // ⭐ 增加了 bool isAiMode 参数
+        public static Layout BuildLayout(GameState state, int highScore, bool isAiMode)
         {
             // 1. 主游戏网格
             var grid = new Grid();
@@ -53,9 +54,10 @@ namespace Tetris.ConsoleApp
                 .Padding(0, 0, 0, 0);
 
             // 2. 右侧面板调用
+            // 注意这里把 isAiMode 传给了 CreateInfoPanel
             var rightColumn = new Layout("Right")
                 .SplitRows(
-                    new Layout("Info").Update(GameUIComponents.CreateInfoPanel(state, highScore)),
+                    new Layout("Info").Update(GameUIComponents.CreateInfoPanel(state, highScore, isAiMode)),
                     new Layout("Next").Update(GameUIComponents.CreateNextPanel(state.NextBlock)),
                     new Layout("Help").Update(GameUIComponents.CreateHelpPanel())
                 );
@@ -64,7 +66,7 @@ namespace Tetris.ConsoleApp
             return new Layout("Root")
                 .SplitColumns(
                     new Layout("Game").Update(gamePanel),
-                    rightColumn.Size(22) // 稍微加宽一点点，因为 0x 分数变长了
+                    rightColumn.Size(22)
                 );
         }
     }
