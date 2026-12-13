@@ -8,10 +8,10 @@ namespace Tetris.Core
     public class GameState
     {
         public int[,] BoardData { get; set; } = new int[16, 12]; 
-        public Block CurrentBlock { get; set; } = null!;
-        public Block NextBlock { get; set; } = null!;
+        public Block CurrentBlock { get; set; } 
+        public Block NextBlock { get; set; } 
         public int Score { get; set; } 
-        public int HighScore { get; set; } // 新增最高分属性
+        public int HighScore { get; set; } // 最高分属性
         public int Level { get; set; } = 1; 
         public int LinesCleared { get; set; } 
         public bool IsGameOver { get; set; } = false; 
@@ -59,7 +59,7 @@ namespace Tetris.Core
         {
             if (State.IsPaused || State.IsGameOver) return;
             
-            // 假设向左移一格，检查是否会碰撞
+            // 检查向左移一格是否会碰撞
             if (!CheckCollision(State.CurrentBlock.Shape, State.CurrentBlock.X - 1, State.CurrentBlock.Y))
             {
                 State.CurrentBlock.X--;
@@ -91,18 +91,48 @@ namespace Tetris.Core
             }
         }
 
+        /// <summary>
+        /// 旋转（顺时针），包含基础的墙踢（Wall Kick）逻辑
+        /// </summary>
         public void Rotate()
         {
             if (State.IsPaused || State.IsGameOver) return;
 
-            // 旋转矩阵
+            // 计算旋转后的矩阵
             int[,] rotatedShape = RotateMatrix(State.CurrentBlock.Shape);
-            
-            // 检查旋转后是否碰撞，如果没碰撞才允许旋转
+
+            // 1. 尝试在原地旋转
             if (!CheckCollision(rotatedShape, State.CurrentBlock.X, State.CurrentBlock.Y))
             {
                 State.CurrentBlock.Shape = rotatedShape;
+                return;
             }
+
+            // 2. 如果原地旋转失败（撞墙了），尝试向右踢一格
+            if (!CheckCollision(rotatedShape, State.CurrentBlock.X + 1, State.CurrentBlock.Y))
+            {
+                State.CurrentBlock.Shape = rotatedShape;
+                State.CurrentBlock.X += 1;
+                return;
+            }
+
+            // 3. 如果向右不行，尝试向左踢一格
+            if (!CheckCollision(rotatedShape, State.CurrentBlock.X - 1, State.CurrentBlock.Y))
+            {
+                State.CurrentBlock.Shape = rotatedShape;
+                State.CurrentBlock.X -= 1;
+                return;
+            }
+
+            // 4. 如果左右都不行，尝试向下踢一格（针对某些贴地的长条）
+            if (!CheckCollision(rotatedShape, State.CurrentBlock.X, State.CurrentBlock.Y - 1))
+            {
+                State.CurrentBlock.Shape = rotatedShape;
+                State.CurrentBlock.Y -= 1;
+                return;
+            }
+
+            // 如果所有尝试都失败了，放弃旋转（保持原样）
         }
 
         public void HardDrop()
@@ -309,5 +339,16 @@ namespace Tetris.Core
         
         // 直接返回 State 里的最高分即可
         public int GetHighScore() { return State.HighScore; }
+
+        /// <summary>
+        /// 获取当前等级的下落间隔（毫秒）
+        /// 等级越高，间隔越短，下落越快
+        /// </summary>
+        public int GetDropInterval()
+        {
+            // 基础速度 800 毫秒，每升一级快 100 毫秒，最快不低于 100 毫秒
+            int interval = 800 - (State.Level - 1) * 100;
+            return Math.Max(100, interval);
+        }
     }
 }

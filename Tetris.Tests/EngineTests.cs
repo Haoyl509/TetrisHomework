@@ -1,354 +1,132 @@
 using System;
+using Xunit;
+using Tetris.Core;
 
-namespace Tetris.Core
+namespace Tetris.Tests
 {
-    /// <summary>
-    /// 游戏状态类：包含所有需要前端渲染的数据
-    /// </summary>
-    public class GameState
+    public class EngineTests
     {
-        public int[,] BoardData { get; set; } = new int[16, 12]; 
-        public Block CurrentBlock { get; set; } 
-        public Block NextBlock { get; set; } 
-        public int Score { get; set; } 
-        public int HighScore { get; set; } // 最高分属性
-        public int Level { get; set; } = 1; 
-        public int LinesCleared { get; set; } 
-        public bool IsGameOver { get; set; } = false; 
-        public bool IsPaused { get; set; } = false; 
-    }
-
-    /// <summary>
-    /// 核心游戏引擎：所有游戏规则都在这里实现
-    /// </summary>
-    public class GameEngine
-    {
-        public GameState State { get; private set; }
-        private Random _random = new Random();
-        private ScoreManager _scoreManager = new ScoreManager(); // 接入存档管理器
-
-        public GameEngine()
+        // 辅助方法：判断两个二维数组是否完全一样（用于测试旋转）
+        private bool AreArraysEqual(int[,] a, int[,] b)
         {
-            State = new GameState();
-            StartNewGame();
+            if (a.GetLength(0) != b.GetLength(0) || a.GetLength(1) != b.GetLength(1)) return false;
+            for (int i = 0; i < a.GetLength(0); i++)
+                for (int j = 0; j < a.GetLength(1); j++)
+                    if (a[i, j] != b[i, j]) return false;
+            return true;
         }
 
-        public void StartNewGame()
+        [Fact]
+        public void Test_MoveLeft_ShouldNotExceedBoundary()
         {
-            // 清空棋盘
-            for (int y = 0; y < 16; y++)
-                for (int x = 0; x < 12; x++)
-                    State.BoardData[y, x] = 0;
-
-            State.Score = 0;
-            State.Level = 1;
-            State.LinesCleared = 0;
-            State.IsGameOver = false;
-            State.IsPaused = false;
+            // 测试：碰撞检测 - 左边界
+            var engine = new GameEngine();
+            // 强行把方块移到最左边 (X=0)
+            engine.State.CurrentBlock.X = 0;
             
-            // 加载历史最高分
-            State.HighScore = _scoreManager.LoadHighScore();
+            // 尝试再向左移动一次
+            engine.MoveLeft();
 
-            State.CurrentBlock = CreateRandomBlock();
-            State.NextBlock = CreateRandomBlock();
+            // 断言：X 坐标应该还是 0，没有变成 -1
+            Assert.Equal(0, engine.State.CurrentBlock.X);
         }
 
-        // ================= 玩家操作指令 =================
-
-        public void MoveLeft()
+        [Fact]
+        public void Test_MoveRight_ShouldNotExceedBoundary()
         {
-            if (State.IsPaused || State.IsGameOver) return;
+            // 测试：碰撞检测 - 右边界
+            var engine = new GameEngine();
+            // 强行把方块移到右边靠墙位置
+            int blockWidth = engine.State.CurrentBlock.Shape.GetLength(1);
+            engine.State.CurrentBlock.X = 12 - blockWidth; 
             
-            // 检查向左移一格是否会碰撞
-            if (!CheckCollision(State.CurrentBlock.Shape, State.CurrentBlock.X - 1, State.CurrentBlock.Y))
-            {
-                State.CurrentBlock.X--;
-            }
+            engine.MoveRight();
+
+            // 断言：X 坐标不变
+            Assert.Equal(12 - blockWidth, engine.State.CurrentBlock.X);
         }
 
-        public void MoveRight()
+        [Fact]
+        public void Test_Rotate_ShouldChangeShapeMatrix()
         {
-            if (State.IsPaused || State.IsGameOver) return;
-
-            if (!CheckCollision(State.CurrentBlock.Shape, State.CurrentBlock.X + 1, State.CurrentBlock.Y))
-            {
-                State.CurrentBlock.X++;
-            }
-        }
-
-        public void SoftDrop()
-        {
-            if (State.IsPaused || State.IsGameOver) return;
-
-            if (!CheckCollision(State.CurrentBlock.Shape, State.CurrentBlock.X, State.CurrentBlock.Y + 1))
-            {
-                State.CurrentBlock.Y++;
-                State.Score += 1; // 软降奖励 1 分
-            }
-            else
-            {
-                LockBlock();
-            }
-        }
-
-        /// <summary>
-        /// 旋转（顺时针），包含基础的墙踢（Wall Kick）逻辑
-        /// </summary>
-        public void Rotate()
-        {
-            if (State.IsPaused || State.IsGameOver) return;
-
-            // 计算旋转后的矩阵
-            int[,] rotatedShape = RotateMatrix(State.CurrentBlock.Shape);
-
-            // 1. 尝试在原地旋转
-            if (!CheckCollision(rotatedShape, State.CurrentBlock.X, State.CurrentBlock.Y))
-            {
-                State.CurrentBlock.Shape = rotatedShape;
-                return;
-            }
-
-            // 2. 如果原地旋转失败（撞墙了），尝试向右踢一格
-            if (!CheckCollision(rotatedShape, State.CurrentBlock.X + 1, State.CurrentBlock.Y))
-            {
-                State.CurrentBlock.Shape = rotatedShape;
-                State.CurrentBlock.X += 1;
-                return;
-            }
-
-            // 3. 如果向右不行，尝试向左踢一格
-            if (!CheckCollision(rotatedShape, State.CurrentBlock.X - 1, State.CurrentBlock.Y))
-            {
-                State.CurrentBlock.Shape = rotatedShape;
-                State.CurrentBlock.X -= 1;
-                return;
-            }
-
-            // 4. 如果左右都不行，尝试向下踢一格（针对某些贴地的长条）
-            if (!CheckCollision(rotatedShape, State.CurrentBlock.X, State.CurrentBlock.Y - 1))
-            {
-                State.CurrentBlock.Shape = rotatedShape;
-                State.CurrentBlock.Y -= 1;
-                return;
-            }
-
-            // 如果所有尝试都失败了，放弃旋转（保持原样）
-        }
-
-        public void HardDrop()
-        {
-            if (State.IsPaused || State.IsGameOver) return;
-
-            // 一直往下掉，直到碰到东西
-            while (!CheckCollision(State.CurrentBlock.Shape, State.CurrentBlock.X, State.CurrentBlock.Y + 1))
-            {
-                State.CurrentBlock.Y++;
-                State.Score += 2; // 硬降奖励 2 分/格
-            }
+            // 测试：矩阵旋转
+            var engine = new GameEngine();
+            // 强制生成一个 I 型方块（长条），确保能测出旋转变化
+            engine.State.CurrentBlock.Shape = (int[,])BlockShapes.I_Shape[0].Clone();
             
-            LockBlock();
+            // 记录旋转前的形状
+            int[,] oldShape = (int[,])engine.State.CurrentBlock.Shape.Clone();
+            
+            // 执行旋转
+            engine.Rotate();
+            
+            // 断言：旋转后的形状应该和之前不一样了
+            Assert.False(AreArraysEqual(oldShape, engine.State.CurrentBlock.Shape));
         }
 
-        // ================= 核心循环与规则 =================
-
-        /// <summary>
-        /// 游戏心跳：前端定时器每隔一段时间调用此方法（重力下落）
-        /// </summary>
-        public void Tick()
+        [Fact]
+        public void Test_Tick_ShouldMoveBlockDown()
         {
-            if (State.IsPaused || State.IsGameOver) return;
-
-            if (!CheckCollision(State.CurrentBlock.Shape, State.CurrentBlock.X, State.CurrentBlock.Y + 1))
-            {
-                State.CurrentBlock.Y++;
-            }
-            else
-            {
-                LockBlock();
-            }
+            // 测试：重力下落
+            var engine = new GameEngine();
+            int initialY = engine.State.CurrentBlock.Y;
+            
+            // 调用一次 Tick
+            engine.Tick();
+            
+            // 断言：Y 坐标应该增加了 1
+            Assert.Equal(initialY + 1, engine.State.CurrentBlock.Y);
         }
 
-        /// <summary>
-        /// 检测碰撞（极其核心的方法）
-        /// </summary>
-        private bool CheckCollision(int[,] shape, int x, int y)
+        [Fact]
+        public void Test_ClearLine_ShouldIncreaseScore()
         {
-            int rows = shape.GetLength(0);
-            int cols = shape.GetLength(1);
-
-            for (int r = 0; r < rows; r++)
+            // 测试：消行与计分
+            var engine = new GameEngine();
+            
+            // 我们手动把棋盘的最后一行填满
+            int bottomRow = 15;
+            for (int x = 0; x < 12; x++)
             {
-                for (int c = 0; c < cols; c++)
+                engine.State.BoardData[bottomRow, x] = 1; // 1代表方块
+            }
+
+            // 强行让当前方块落到底部触发锁定（为了触发消行）
+            engine.State.CurrentBlock.Y = 14; 
+            // 调用硬降，方块直接落底，触发 LockBlock 和 CheckLines
+            engine.HardDrop();
+
+            // 断言：底部满行被消除了，并且分数增加了（基础消 1 行得 100 分）
+            // 注意：硬降本身也会加分，所以分数肯定大于 100
+            Assert.True(engine.State.Score >= 100);
+            
+            // 断言：已消除行数是不是 1
+            Assert.Equal(1, engine.State.LinesCleared);
+        }
+
+        [Fact]
+        public void Test_GameOver_WhenBlocksReachTop()
+        {
+            // 测试：游戏结束判定
+            var engine = new GameEngine();
+
+            // 1. 强行制造满屏的障碍物，只留最顶上 1 行的空间 (避开消行逻辑)
+            for (int y = 1; y < 16; y++)
+            {
+                for (int x = 0; x < 6; x++) // 故意只填左半边，防止触发消行
                 {
-                    if (shape[r, c] == 0) continue;
-
-                    int boardX = x + c;
-                    int boardY = y + r;
-
-                    // 1. 检查是否超出左、右、下边界
-                    if (boardX < 0 || boardX >= 12 || boardY >= 16)
-                    {
-                        return true;
-                    }
-
-                    // 2. 检查是否与棋盘上已有的方块重叠
-                    if (boardY >= 0 && State.BoardData[boardY, boardX] != 0)
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// 固定方块：把当前方块的数据写入棋盘，然后检查消行并生成新方块
-        /// </summary>
-        private void LockBlock()
-        {
-            int rows = State.CurrentBlock.Shape.GetLength(0);
-            int cols = State.CurrentBlock.Shape.GetLength(1);
-
-            for (int r = 0; r < rows; r++)
-            {
-                for (int c = 0; c < cols; c++)
-                {
-                    if (State.CurrentBlock.Shape[r, c] != 0)
-                    {
-                        int boardX = State.CurrentBlock.X + c;
-                        int boardY = State.CurrentBlock.Y + r;
-
-                        if (boardY >= 0 && boardY < 16 && boardX >= 0 && boardX < 12)
-                        {
-                            State.BoardData[boardY, boardX] = State.CurrentBlock.Shape[r, c];
-                        }
-                    }
+                    engine.State.BoardData[y, x] = 1;
                 }
             }
 
-            CheckLines();
+            // 2. 故意把当前方块放到最顶上，并且让它处于无法继续下落的位置 (Y = -1)
+            engine.State.CurrentBlock.Y = -1;
 
-            State.CurrentBlock = State.NextBlock;
-            State.NextBlock = CreateRandomBlock();
+            // 3. 强行调用硬降（方块会瞬间尝试锁定）
+            engine.HardDrop();
 
-            // 如果新生成的方块一出生就碰撞了，游戏结束
-            if (CheckCollision(State.CurrentBlock.Shape, State.CurrentBlock.X, State.CurrentBlock.Y))
-            {
-                State.IsGameOver = true;
-                // 游戏结束，保存最高分
-                _scoreManager.SaveHighScore(State.Score); 
-            }
-        }
-
-        /// <summary>
-        /// 检查并消除满行，计算分数
-        /// </summary>
-        private void CheckLines()
-        {
-            int linesClearedThisTurn = 0;
-
-            for (int y = 15; y >= 0; y--)
-            {
-                bool isFull = true;
-                for (int x = 0; x < 12; x++)
-                {
-                    if (State.BoardData[y, x] == 0)
-                    {
-                        isFull = false;
-                        break;
-                    }
-                }
-
-                if (isFull)
-                {
-                    linesClearedThisTurn++;
-                    for (int moveY = y; moveY > 0; moveY--)
-                    {
-                        for (int x = 0; x < 12; x++)
-                        {
-                            State.BoardData[moveY, x] = State.BoardData[moveY - 1, x];
-                        }
-                    }
-                    
-                    for (int x = 0; x < 12; x++)
-                        State.BoardData[0, x] = 0;
-                        
-                    y++; 
-                }
-            }
-
-            if (linesClearedThisTurn > 0)
-            {
-                State.LinesCleared += linesClearedThisTurn;
-                
-                switch (linesClearedThisTurn)
-                {
-                    case 1: State.Score += 100 * State.Level; break;
-                    case 2: State.Score += 300 * State.Level; break;
-                    case 3: State.Score += 500 * State.Level; break;
-                    case 4: State.Score += 800 * State.Level; break;
-                }
-
-                State.Level = (State.LinesCleared / 10) + 1;
-            }
-        }
-
-        /// <summary>
-        /// 矩阵顺时针旋转 90 度
-        /// </summary>
-        private int[,] RotateMatrix(int[,] matrix)
-        {
-            int rows = matrix.GetLength(0);
-            int cols = matrix.GetLength(1);
-            int[,] rotated = new int[cols, rows];
-
-            for (int r = 0; r < rows; r++)
-            {
-                for (int c = 0; c < cols; c++)
-                {
-                    rotated[c, rows - 1 - r] = matrix[r, c];
-                }
-            }
-            return rotated;
-        }
-
-        /// <summary>
-        /// 随机生成一个新的方块
-        /// </summary>
-        private Block CreateRandomBlock()
-        {
-            int shapeType = _random.Next(0, 7);
-            int[,] shape;
-            int colorId = shapeType + 1; 
-
-            switch (shapeType)
-            {
-                case 0: shape = (int[,])BlockShapes.I_Shape[0].Clone(); break;
-                case 1: shape = (int[,])BlockShapes.O_Shape[0].Clone(); break;
-                case 2: shape = (int[,])BlockShapes.T_Shape[0].Clone(); break;
-                case 3: shape = (int[,])BlockShapes.S_Shape[0].Clone(); break;
-                case 4: shape = (int[,])BlockShapes.Z_Shape[0].Clone(); break;
-                case 5: shape = (int[,])BlockShapes.J_Shape[0].Clone(); break;
-                default: shape = (int[,])BlockShapes.L_Shape[0].Clone(); break;
-            }
-
-            return new Block(shape, colorId) { X = 4, Y = 0 };
-        }
-
-        public void TogglePause() { State.IsPaused = !State.IsPaused; }
-        
-        // 直接返回 State 里的最高分即可
-        public int GetHighScore() { return State.HighScore; }
-
-        /// <summary>
-        /// 获取当前等级的下落间隔（毫秒）
-        /// 等级越高，间隔越短，下落越快
-        /// </summary>
-        public int GetDropInterval()
-        {
-            // 基础速度 800 毫秒，每升一级快 100 毫秒，最快不低于 100 毫秒
-            int interval = 800 - (State.Level - 1) * 100;
-            return Math.Max(100, interval);
+            // 断言：游戏应该结束了
+            Assert.True(engine.State.IsGameOver);
         }
     }
 }
