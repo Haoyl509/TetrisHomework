@@ -276,19 +276,10 @@ namespace Tetris.Core
                     y++; 
                 }
             }
-
-            if (linesClearedThisTurn > 0)
+                       if (linesClearedThisTurn > 0)
             {
                 State.LinesCleared += linesClearedThisTurn;
-                
-                switch (linesClearedThisTurn)
-                {
-                    case 1: State.Score += 100 * State.Level; break;
-                    case 2: State.Score += 300 * State.Level; break;
-                    case 3: State.Score += 500 * State.Level; break;
-                    case 4: State.Score += 800 * State.Level; break;
-                }
-
+                State.Score += 100 * linesClearedThisTurn * State.Level;
                 State.Level = (State.LinesCleared / 10) + 1;
             }
         }
