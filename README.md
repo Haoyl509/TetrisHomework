@@ -14,7 +14,7 @@ dotnet restore
 dotnet build -c Release
 # 3. 运行游戏
 dotnet run --project Tetris.ConsoleApp
-# 3. 操作说明 (Controls)
+## 3. 操作说明 (Controls)
 游戏启动后，使用键盘进行控制：
 ← / → (左右方向键): 控制方块左右移动
 ↑ (上方向键): 顺时针旋转方块（包含基础墙踢机制）
